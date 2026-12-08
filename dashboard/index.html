@@ -1,0 +1,735 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GAUSSPROOF experiment console</title>
+<style>
+:root {
+  color-scheme: light;
+  --page: #f9f9f9; --surface: #ffffff; --surface-2: #f3f3f3;
+  --ink: #191919; --ink-2: #666666; --grid: #e7e7e7; --axis: #c2c2c2;
+  --ring: rgba(11,11,11,0.10); --accent: #257de0; --accent-ink: #ffffff;
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600;
+  --good: #0aac23; --critical: #dc3c3d; --warning: #fbb315;
+  --track: #cce3fd;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --page: #0b0b0b; --surface: #191919; --surface-2: #222222;
+    --ink: #efefef; --ink-2: #9c9c9c; --grid: #303030; --axis: #474747;
+    --ring: rgba(255,255,255,0.10); --accent: #338ced;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05;
+    --track: #0e3d7e;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--ink);
+  font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+header { display: flex; align-items: baseline; gap: 14px; padding: 18px 28px 14px;
+  border-bottom: 1px solid var(--ring); background: var(--surface); }
+header h1 { font-size: 17px; margin: 0; font-weight: 650; letter-spacing: .02em; }
+header p { margin: 0; color: var(--ink-2); font-size: 13px; }
+.layout { display: grid; grid-template-columns: 360px 1fr; min-height: calc(100vh - 56px); }
+aside { border-right: 1px solid var(--ring); background: var(--surface); padding: 18px 20px 40px;
+  overflow-y: auto; max-height: calc(100vh - 56px); position: sticky; top: 0; }
+main { padding: 22px 28px 60px; min-width: 0; }
+h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--ink-2);
+  margin: 22px 0 10px; font-weight: 600; }
+h2:first-child { margin-top: 0; }
+.tabs { display: grid; grid-template-columns: 1fr 1fr; background: var(--surface-2);
+  border-radius: 8px; padding: 3px; gap: 3px; }
+.tabs button { border: 0; background: none; color: var(--ink-2); padding: 7px 8px; border-radius: 6px;
+  font: inherit; font-size: 13px; cursor: pointer; }
+.tabs button[aria-selected="true"] { background: var(--surface); color: var(--ink);
+  box-shadow: 0 0 0 1px var(--ring); font-weight: 600; }
+.blurb { color: var(--ink-2); font-size: 12.5px; margin: 10px 0 0; }
+fieldset { border: 0; padding: 0; margin: 0 0 4px; }
+legend { font-size: 12px; font-weight: 600; margin: 16px 0 6px; padding: 0; }
+.field { display: grid; grid-template-columns: 1fr 112px; align-items: center; gap: 8px; margin: 5px 0; }
+.field.wide { grid-template-columns: 1fr; gap: 3px; }
+.field label { font-size: 12.5px; color: var(--ink); }
+.field small { display: block; color: var(--ink-2); font-size: 11.5px; }
+input, select { font: inherit; font-size: 13px; color: var(--ink); background: var(--surface);
+  border: 1px solid var(--axis); border-radius: 6px; padding: 5px 8px; width: 100%;
+  font-variant-numeric: tabular-nums; }
+input:focus, select:focus, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+input.changed { border-color: var(--accent); box-shadow: inset 3px 0 0 var(--accent); }
+.inherited { font-size: 12px; color: var(--ink-2); background: var(--surface-2); border-radius: 6px;
+  padding: 7px 9px; margin-top: 6px; }
+.estimate { margin: 14px 0 10px; font-size: 12.5px; color: var(--ink-2); }
+.estimate strong { color: var(--ink); }
+.btn { border: 0; border-radius: 7px; padding: 9px 14px; font: inherit; font-weight: 600; cursor: pointer; }
+.btn.primary { background: var(--accent); color: var(--accent-ink); width: 100%; }
+.btn.ghost { background: none; color: var(--ink-2); border: 1px solid var(--ring); font-weight: 500;
+  padding: 5px 10px; font-size: 12.5px; }
+.btn:disabled { opacity: .5; cursor: default; }
+.error { color: var(--critical); font-size: 12.5px; margin-top: 8px; white-space: pre-wrap; }
+.runlist { list-style: none; padding: 0; margin: 0; }
+.runlist li button { all: unset; box-sizing: border-box; display: grid; grid-template-columns: 10px 1fr auto;
+  gap: 8px; align-items: center; width: 100%; padding: 6px 8px; border-radius: 6px; cursor: pointer;
+  font-size: 12.5px; }
+.runlist li button:hover { background: var(--surface-2); }
+.runlist li button[aria-current="true"] { background: var(--surface-2); box-shadow: inset 2px 0 0 var(--accent); }
+.runlist .meta { color: var(--ink-2); font-size: 11.5px; }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--axis); }
+.dot.running { background: var(--accent); animation: pulse 1.4s ease-in-out infinite; }
+.dot.done { background: var(--good); }
+.dot.failed, .dot.stopped { background: var(--critical); }
+@keyframes pulse { 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .dot.running { animation: none; } }
+.empty { color: var(--ink-2); padding: 80px 0; text-align: center; }
+.runhead { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.runhead h3 { margin: 0; font-size: 20px; font-weight: 650; }
+.pill { font-size: 12px; padding: 2px 9px; border-radius: 999px; background: var(--surface-2);
+  display: inline-flex; gap: 6px; align-items: center; }
+.path { color: var(--ink-2); font-size: 12.5px; font-family: ui-monospace, Menlo, monospace; }
+.tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 18px 0; }
+.tile { background: var(--surface); border: 1px solid var(--ring); border-radius: 10px; padding: 12px 14px; }
+.tile .label { font-size: 12px; color: var(--ink-2); }
+.tile .value { font-size: 24px; font-weight: 600; margin-top: 2px; }
+.tile .sub { font-size: 12px; color: var(--ink-2); }
+.meter { height: 8px; border-radius: 4px; background: var(--track); margin-top: 8px; overflow: hidden; }
+.meter > div { height: 100%; background: var(--accent); border-radius: 4px; transition: width .4s; }
+.grid2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; }
+.card { background: var(--surface); border: 1px solid var(--ring); border-radius: 10px; padding: 14px 16px 10px;
+  min-width: 0; position: relative; }
+.card h4 { margin: 0; font-size: 14px; font-weight: 600; }
+.card .subtitle { color: var(--ink-2); font-size: 12px; margin: 2px 0 6px; }
+.cardhead { display: flex; justify-content: space-between; gap: 10px; align-items: flex-start; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--ink-2); margin: 4px 0 2px; }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.legend i { display: inline-block; width: 14px; height: 2px; border-radius: 1px; }
+.legend i.dotkey { width: 8px; height: 8px; border-radius: 50%; }
+svg text { fill: var(--ink-2); font: 11px system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+svg .endlabel { fill: var(--ink); font-size: 11.5px; }
+.tip { position: fixed; pointer-events: none; background: var(--surface); border: 1px solid var(--ring);
+  box-shadow: 0 4px 16px rgba(0,0,0,.12); border-radius: 8px; padding: 8px 10px; font-size: 12px;
+  z-index: 10; min-width: 150px; display: none; }
+.tip .head { color: var(--ink-2); margin-bottom: 4px; }
+.tip .row { display: grid; grid-template-columns: 14px auto 1fr; gap: 6px; align-items: center; }
+.tip .row i { width: 12px; height: 2px; border-radius: 1px; }
+.tip .row b { font-weight: 600; font-variant-numeric: tabular-nums; }
+.tip .row span { color: var(--ink-2); }
+table { border-collapse: collapse; width: 100%; font-size: 12px; font-variant-numeric: tabular-nums; }
+th, td { text-align: right; padding: 4px 8px; border-bottom: 1px solid var(--grid); }
+th:first-child, td:first-child { text-align: left; }
+th { color: var(--ink-2); font-weight: 500; }
+.tablewrap { max-height: 280px; overflow: auto; margin: 6px 0; }
+details.log { margin-top: 14px; }
+details.log summary { cursor: pointer; color: var(--ink-2); font-size: 12.5px; }
+pre { background: var(--surface); border: 1px solid var(--ring); border-radius: 8px; padding: 10px 12px;
+  font-size: 11.5px; max-height: 260px; overflow: auto; margin: 8px 0 0; }
+.figure { margin-top: 14px; }
+.figure img { max-width: 100%; border-radius: 8px; border: 1px solid var(--ring); background: #fff; }
+.note { font-size: 12px; color: var(--ink-2); margin: 10px 0 0; }
+@media (max-width: 1100px) { .grid2 { grid-template-columns: 1fr; } .tiles { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 800px) { .layout { grid-template-columns: 1fr; } aside { position: static; max-height: none; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>GAUSSPROOF</h1>
+  <p>Known-candidate detection from DP-SGD release trajectories · experiment console</p>
+</header>
+<div class="layout">
+  <aside>
+    <h2>Experiment</h2>
+    <div class="tabs" role="tablist">
+      <button role="tab" data-kind="holdout" aria-selected="true">Holdout calibration</button>
+      <button role="tab" data-kind="q_sensitivity" aria-selected="false">Participation rate q</button>
+    </div>
+    <p class="blurb" id="blurb"></p>
+    <form id="form" autocomplete="off"></form>
+    <h2>Runs</h2>
+    <ul class="runlist" id="runs"></ul>
+  </aside>
+  <main id="main"><div class="empty">Tune parameters and launch a run, or open a completed run on the left.</div></main>
+</div>
+<div class="tip" id="tip" role="status"></div>
+
+<script>
+"use strict";
+const $ = (s, el = document) => el.querySelector(s);
+const h = (tag, props = {}, ...kids) => {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (k === "class") el.className = v; else if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
+    else if (v !== undefined && v !== null && v !== false) el.setAttribute(k, v);
+  }
+  for (const kid of kids.flat()) if (kid !== null && kid !== undefined && kid !== false)
+    el.append(kid instanceof Node ? kid : document.createTextNode(String(kid)));
+  return el;
+};
+const SVG = "http://www.w3.org/2000/svg";
+const s = (tag, attrs = {}, text) => {
+  const el = document.createElementNS(SVG, tag);
+  for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+  if (text !== undefined) el.textContent = text;
+  return el;
+};
+const api = async (path, body) => {
+  const r = await fetch(path, body ? { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body) } : {});
+  const data = await r.json();
+  if (!r.ok) throw new Error(data.error || r.statusText);
+  return data;
+};
+const fmt = (v, d = 3) => v == null || Number.isNaN(v) ? "–" : Number(v).toFixed(d);
+const dur = (sec) => {
+  if (sec == null || !isFinite(sec)) return "–";
+  sec = Math.max(0, Math.round(sec));
+  const hh = Math.floor(sec / 3600), mm = Math.floor(sec % 3600 / 60), ss = sec % 60;
+  return hh ? `${hh}h ${mm}m` : mm ? `${mm}m ${String(ss).padStart(2, "0")}s` : `${ss}s`;
+};
+const SERIES = ["var(--s1)", "var(--s2)", "var(--s3)", "var(--s4)"];
+
+// ---------- parameter metadata (labels only; values come from configs/*.json) ----------
+const META = {
+  holdout: {
+    blurb: "Trains DP-SGD trajectories with and without a known candidate, calibrates detector thresholds on calibration candidates and scores unseen holdout candidates. Maps to configs/canary_holdout.json.",
+    groups: [
+      ["DP-SGD", { sigmas: ["Noise multipliers σ", "comma-separated; one sweep point each"], clip: ["Clipping norm C"],
+        batch_size: ["Batch size B"], learning_rate: ["Learning rate"], steps: ["Releases per trajectory T"], delta: ["Target δ"] }],
+      ["Known-candidate audit", { canary_probability: ["Inclusion probability", "per round, positive trajectories"],
+        sequences_per_canary: ["Trajectories per candidate", "for each label"], calibration_canaries: ["Calibration candidates"],
+        test_canaries: ["Holdout candidates"], seed: ["Seed"] }],
+      ["Data & public pretraining", { pretrain_size: ["Pretrain set size"], background_size: ["Background set size"],
+        population_size: ["Population size"], test_size: ["Test pool size"], pretrain_steps: ["Pretrain steps"],
+        pretrain_batch: ["Pretrain batch"], pretrain_lr: ["Pretrain learning rate"] }],
+    ],
+  },
+  q_sensitivity: {
+    blurb: "Reuses the public initialization and splits of a completed holdout run, varies the per-round participation rate q, and compares the q-aware trajectory detector with a final-checkpoint baseline. B, C and learning rate come from the source run. Maps to configs/canary_q_sensitivity.json.",
+    groups: [
+      ["Sweep", { q_values: ["Participation rates q", "comma-separated, each in (0, 1]"], sigma: ["Noise multiplier σ"],
+        prefix_steps: ["Observed releases T", "prefixes of one trajectory; largest is trained length"] }],
+      ["Known-candidate audit", { identities_per_class: ["Candidates per digit class", "× 10 classes"],
+        sequences_per_identity: ["Trajectories per candidate", "for each label"], seed: ["Seed"] }],
+      ["Uncertainty", { bootstrap_repetitions: ["Bootstrap repetitions"], bootstrap_seed: ["Bootstrap seed"] }],
+    ],
+  },
+};
+const METHOD_NAMES = { sequence_llr: "Sequence LLR", sequence_projection: "Sequence projection", max_llr: "Max-round LLR",
+  last_llr: "Last-round LLR", mixture_llr: "Full trajectory (q-aware)", endpoint_neg_loss: "Final checkpoint" };
+
+// ---------- state ----------
+const state = { kind: "holdout", configs: {}, runs: [], jobs: {}, view: null, poll: null, skew: 0, sourceInfo: {} };
+
+async function refreshState() {
+  const st = await api("/api/state");
+  state.configs = st.configs; state.runs = st.runs;
+  for (const j of st.jobs) if (!state.jobs[j.id]) state.jobs[j.id] = { ...j, events: [] };
+  renderRuns();
+}
+
+// ---------- form ----------
+function totalFor(kind, c) {
+  try {
+    if (kind === "holdout") return c.sigmas.length * (c.calibration_canaries + c.test_canaries) * 2 * c.sequences_per_canary;
+    return c.q_values.length * 10 * c.identities_per_class * 2 * c.sequences_per_identity;
+  } catch { return null; }
+}
+function readForm() {
+  const base = state.configs[state.kind], cfg = {};
+  for (const key of Object.keys(base)) {
+    const raw = $(`[name="${key}"]`).value.trim();
+    if (Array.isArray(base[key])) cfg[key] = raw.split(/[\s,]+/).filter(Boolean).map(Number);
+    else cfg[key] = Number(raw);
+    if ([cfg[key]].flat().some((v) => !isFinite(v))) throw new Error(`${key}: not a number`);
+  }
+  return cfg;
+}
+function stamp() {
+  const d = new Date(), p = (n) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`;
+}
+function renderForm() {
+  const kind = state.kind, base = state.configs[kind], form = $("#form");
+  $("#blurb").textContent = META[kind].blurb;
+  form.replaceChildren();
+  for (const [title, fields] of META[kind].groups) {
+    const fs = h("fieldset", {}, h("legend", {}, title));
+    for (const [key, [label, hint]] of Object.entries(fields)) {
+      const isList = Array.isArray(base[key]);
+      const value = isList ? base[key].join(", ") : base[key];
+      const input = h("input", { name: key, id: `f-${key}`, value, inputmode: isList ? "text" : "decimal",
+        "data-default": String(value), oninput: onFormChange });
+      fs.append(h("div", { class: `field${isList ? " wide" : ""}` },
+        h("label", { for: `f-${key}` }, label, hint ? h("small", {}, hint) : null), input));
+    }
+    form.append(fs);
+  }
+  if (kind === "q_sensitivity") {
+    const sources = state.runs.filter((r) => r.kind === "holdout" && r.source_ok);
+    const select = h("select", { name: "source", id: "f-source", onchange: loadSource },
+      sources.map((r) => h("option", { value: r.dir, selected: r.dir === "runs/final_canary_holdout" }, r.dir)));
+    form.prepend(h("fieldset", {}, h("legend", {}, "Source holdout run"),
+      h("div", { class: "field wide" }, h("label", { for: "f-source" }, "Public initialization & splits",
+        h("small", {}, "read only; never modified")), select), h("div", { class: "inherited", id: "inherited" }, "…")));
+    loadSource();
+  }
+  form.append(
+    h("fieldset", {}, h("legend", {}, "Output"),
+      h("div", { class: "field wide" }, h("label", { for: "f-name" }, "Run name", h("small", {}, "writes to runs/dashboard/<name>")),
+        h("input", { name: "name", id: "f-name", value: `${kind === "holdout" ? "holdout" : "q-sweep"}-${stamp()}` })),
+      h("div", { class: "field wide" }, h("label", { for: "f-data" }, "MNIST CSV"),
+        h("input", { name: "data", id: "f-data", value: "data/mnist_train.csv" }))),
+    h("div", { class: "estimate", id: "estimate" }),
+    h("button", { class: "btn primary", type: "submit", id: "launch" }, "Launch run"),
+    h("div", { class: "error", id: "formerror" }));
+  onFormChange();
+}
+async function loadSource() {
+  const dir = $("#f-source")?.value, box = $("#inherited");
+  if (!dir) { box.textContent = "No completed holdout run with a saved initialization found. Run the holdout experiment first."; return; }
+  try {
+    const info = state.sourceInfo[dir] ||= await api(`/api/result?dir=${encodeURIComponent(dir)}`);
+    const c = info.config;
+    box.textContent = `Inherited: B = ${c.batch_size}, C = ${c.clip}, learning rate = ${c.learning_rate}, model seed ${c.seed}.`;
+  } catch (e) { box.textContent = e.message; }
+}
+function onFormChange() {
+  for (const input of document.querySelectorAll("#form input[data-default]"))
+    input.classList.toggle("changed", input.value.trim() !== input.dataset.default);
+  let text;
+  try {
+    const cfg = readForm(), n = totalFor(state.kind, cfg);
+    const est = estimateSeconds(state.kind, cfg, n);
+    text = [h("strong", {}, n.toLocaleString()), " trajectories",
+      est ? [" · roughly ", h("strong", {}, dur(est)), " at the rate of the last finished run"] : ""];
+  } catch (e) { text = e.message; }
+  $("#estimate").replaceChildren(...[text].flat(2));
+}
+// Seconds per trajectory-step measured from completed runs on this machine (completion.json seconds).
+function estimateSeconds(kind, cfg, n) {
+  const ref = state.runs.find((r) => r.kind === kind && r.perStep);
+  if (!ref) return null;
+  const steps = kind === "holdout" ? cfg.steps : Math.max(...cfg.prefix_steps);
+  return ref.perStep * steps * n;
+}
+
+$("#form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  $("#formerror").textContent = "";
+  try {
+    const body = { kind: state.kind, config: readForm(), name: $("#f-name").value.trim(), data: $("#f-data").value.trim() };
+    if (state.kind === "q_sensitivity") body.source = $("#f-source").value;
+    $("#launch").disabled = true;
+    const job = await api("/api/launch", body);
+    state.jobs[job.id] = { ...job, events: [] };
+    $("#f-name").value = `${state.kind === "holdout" ? "holdout" : "q-sweep"}-${stamp()}`;
+    openJob(job.id);
+  } catch (e) { $("#formerror").textContent = e.message; }
+  finally { $("#launch").disabled = false; }
+});
+for (const tab of document.querySelectorAll(".tabs button")) tab.addEventListener("click", () => {
+  state.kind = tab.dataset.kind;
+  for (const t of document.querySelectorAll(".tabs button")) t.setAttribute("aria-selected", t === tab);
+  renderForm();
+});
+
+// ---------- run list ----------
+function renderRuns() {
+  const list = $("#runs"), items = [];
+  const jobs = Object.values(state.jobs).sort((a, b) => b.started - a.started);
+  for (const j of jobs) items.push(h("li", {}, h("button", { "aria-current": state.view?.job === j.id, onclick: () => openJob(j.id) },
+    h("span", { class: `dot ${j.status}` }), h("span", {}, j.id, h("div", { class: "meta" }, `${kindName(j.kind)} · ${j.status}`)),
+    h("span", { class: "meta" }, ""))));
+  const jobDirs = new Set(jobs.map((j) => j.output));
+  for (const r of state.runs.filter((r) => !jobDirs.has(r.dir)).sort((a, b) => b.mtime - a.mtime))
+    items.push(h("li", {}, h("button", { "aria-current": state.view?.dir === r.dir, onclick: () => openResult(r.dir) },
+      h("span", { class: "dot done" }), h("span", {}, r.dir.replace(/^runs\//, ""), h("div", { class: "meta" }, `${kindName(r.kind)} · completed`)),
+      h("span", { class: "meta" }, new Date(r.mtime * 1000).toLocaleDateString()))));
+  list.replaceChildren(...(items.length ? items : [h("li", { class: "meta" }, "No runs yet.")]));
+}
+const kindName = (k) => k === "holdout" ? "Holdout calibration" : "Participation rate q";
+
+// ---------- live job view ----------
+async function openJob(id) {
+  clearInterval(state.poll);
+  state.view = { job: id };
+  const job = state.jobs[id];
+  job.events = []; job.event_count = 0;
+  renderRuns();
+  const tick = async () => {
+    try {
+      const fresh = await api(`/api/job?id=${encodeURIComponent(id)}&since=${job.events.length}`);
+      state.skew = fresh.now * 1000 - Date.now();
+      job.events.push(...fresh.events);
+      Object.assign(job, { ...fresh, events: job.events });
+      if (state.view?.job !== id) return;
+      renderJob(job);
+      if (job.status !== "running") {
+        clearInterval(state.poll); renderRuns();
+        if (job.status === "done") { await refreshState(); showFinal(job); }
+      }
+    } catch (e) { console.error(e); }
+  };
+  await tick();
+  if (job.status === "running") state.poll = setInterval(tick, 1000);
+}
+
+function jobStats(job) {
+  const traj = job.events.filter((e) => e.type === "trajectory");
+  const n = traj.length, now = (job.ended || (Date.now() + state.skew) / 1000) - job.started;
+  let rate = null;
+  if (n >= 2) rate = (traj[n - 1].t - traj[0].t) / (n - 1);
+  const remaining = job.total - n;
+  const eta = job.status !== "running" ? 0 : n >= job.total ? null : rate ? remaining * rate : null;
+  return { traj, n, elapsed: now, rate, eta };
+}
+
+function renderJob(job) {
+  const main = $("#main");
+  if (!main.dataset.job || main.dataset.job !== job.id) {
+    main.dataset.job = job.id; delete main.dataset.dir;
+    main.replaceChildren(
+      h("div", { class: "runhead" }, h("h3", {}, job.id), h("span", { class: "pill", id: "status" }),
+        h("span", { class: "path" }, job.output),
+        h("span", { style: "flex:1" }),
+        h("button", { class: "btn ghost", id: "stop", onclick: async () => {
+          if (confirm(`Stop ${job.id}? Partial output stays in ${job.output}.`)) { await api("/api/stop", { id: job.id }); }
+        } }, "Stop run")),
+      h("div", { class: "tiles" },
+        tile("progress", "Trajectories"), tile("elapsed", "Elapsed"), tile("eta", "Time remaining"), tile("rate", "Per trajectory")),
+      h("div", { class: "grid2" }, h("div", { class: "card", id: "chartA" }), h("div", { class: "card", id: "chartB" })),
+      h("p", { class: "note", id: "phase" }),
+      h("div", { id: "final" }),
+      h("details", { class: "log" }, h("summary", {}, "Process log"), h("pre", { id: "log" })));
+  }
+  const st = jobStats(job);
+  const statusText = { running: "Running", done: "Completed", failed: "Failed", stopped: "Stopped" }[job.status];
+  $("#status").replaceChildren(h("span", { class: `dot ${job.status}` }), statusText);
+  $("#stop").hidden = job.status !== "running";
+  setTile("progress", `${st.n.toLocaleString()} / ${job.total.toLocaleString()}`, null, job.total ? st.n / job.total : 0);
+  setTile("elapsed", dur(st.elapsed), `started ${new Date(job.started * 1000).toLocaleTimeString()}`);
+  const finishing = job.status === "running" && st.n >= job.total;
+  setTile("eta", job.status !== "running" ? "–" : finishing ? "Finalizing" : st.eta == null ? "Estimating" : dur(st.eta),
+    finishing ? (job.kind === "q_sensitivity" ? "bootstrap CIs and figures" : "thresholds and figures")
+      : st.eta != null && job.status === "running" ? `done around ${new Date(Date.now() + st.eta * 1000).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}` : "");
+  setTile("rate", st.rate ? `${st.rate.toFixed(2)}s` : "–", job.kind === "holdout" ? `${job.config.steps} releases each` : `${Math.max(...job.config.prefix_steps)} releases each`);
+  const logs = job.events.filter((e) => e.type === "log").map((e) => e.text);
+  const phaseLine = [...logs].reverse().find((l) => /^(sigma=|q=|  identity)/.test(l));
+  $("#phase").textContent = job.status === "running" ? (st.n === 0 ? "Loading data and pretraining the public initialization…" : `Current: ${phaseLine?.trim() || ""}`) : "";
+  const pre = $("#log"), stick = pre.scrollTop + pre.clientHeight >= pre.scrollHeight - 4;
+  pre.textContent = logs.slice(-400).join("\n");
+  if (stick) pre.scrollTop = pre.scrollHeight;
+  if (job.kind === "holdout") renderHoldoutLive(job.config, st.traj);
+  else renderQLive(job.config, st.traj);
+  if (job.status === "failed") $("#final").replaceChildren(h("p", { class: "error" }, `Process exited with code ${job.returncode}. See the process log below.`));
+}
+function tile(id, label) {
+  return h("div", { class: "tile", id: `t-${id}` }, h("div", { class: "label" }, label), h("div", { class: "value" }), h("div", { class: "sub" }));
+}
+function setTile(id, value, sub, fraction) {
+  const el = $(`#t-${id}`);
+  $(".value", el).textContent = value;
+  $(".sub", el).textContent = sub || "";
+  if (fraction != null) {
+    let meter = $(".meter", el);
+    if (!meter) { meter = h("div", { class: "meter", role: "progressbar", "aria-valuemin": 0, "aria-valuemax": 100 }, h("div")); el.append(meter); }
+    meter.firstChild.style.width = `${(fraction * 100).toFixed(1)}%`;
+    meter.setAttribute("aria-valuenow", Math.round(fraction * 100));
+    $(".sub", el).textContent = `${(fraction * 100).toFixed(0)}% complete`;
+  }
+}
+
+// AUC with ties (Mann–Whitney), identical definition to the experiment's rank AUC.
+function auc(pos, neg) {
+  if (!pos.length || !neg.length) return null;
+  const all = pos.map((v) => [v, 1]).concat(neg.map((v) => [v, 0])).sort((a, b) => a[0] - b[0]);
+  let rankSum = 0;
+  for (let i = 0; i < all.length;) {
+    let j = i; while (j < all.length && all[j][0] === all[i][0]) j++;
+    const avg = (i + j + 1) / 2;
+    for (let k = i; k < j; k++) if (all[k][1]) rankSum += avg;
+    i = j;
+  }
+  return (rankSum - pos.length * (pos.length + 1) / 2) / (pos.length * neg.length);
+}
+const aucOf = (rows, key) => auc(rows.filter((r) => r.label === 1).map((r) => r[key]), rows.filter((r) => r.label === 0).map((r) => r[key]));
+
+function renderHoldoutLive(cfg, traj) {
+  const methods = ["sequence_llr", "last_llr", "max_llr"];
+  const series = methods.map((m, i) => ({ name: METHOD_NAMES[m], color: SERIES[i], points: cfg.sigmas.map((sg) => {
+    const rows = traj.filter((r) => r.sigma === sg);
+    return { x: sg, y: aucOf(rows, m), n: rows.length };
+  }).filter((p) => p.y != null) }));
+  lineChart($("#chartA"), { title: "Detection AUC by noise multiplier", subtitle: "Live, from every trajectory scored so far (calibration and holdout candidates). Final holdout AUC replaces this when the run completes.",
+    series, xLog: true, xTicks: cfg.sigmas, xLabel: "Noise multiplier σ", yLabel: "AUC", ref: 0.5, xFmt: (v) => `σ = ${v}` });
+  stripChart($("#chartB"), { title: "Sequence LLR separation", subtitle: "Each dot is one trajectory. Separation between the two groups is what the detector exploits.",
+    facets: cfg.sigmas.map((sg) => ({ label: `σ = ${sg}`, rows: traj.filter((r) => r.sigma === sg) })), key: "sequence_llr",
+    groups: [{ label: 0, name: "Candidate never included", color: SERIES[1] }, { label: 1, name: `Included w.p. ${cfg.canary_probability} per round`, color: SERIES[0] }] });
+}
+
+function renderQLive(cfg, traj) {
+  const steps = [...cfg.prefix_steps].sort((a, b) => a - b), tmax = steps[steps.length - 1];
+  const at = (rows, T) => rows.map((r) => ({ label: r.label, ...r.prefixes.find((p) => p.steps === T) }));
+  const series = cfg.q_values.map((q, i) => ({ name: `q = ${q}`, color: SERIES[i % 4], points: steps.map((T) => {
+    const rows = at(traj.filter((r) => r.q === q), T);
+    return { x: T, y: aucOf(rows, "mixture_llr"), n: rows.length };
+  }).filter((p) => p.y != null) }));
+  lineChart($("#chartA"), { title: "q-aware trajectory detector", subtitle: "Live AUC on unseen candidates by number of observed releases.",
+    series, xLog: true, xTicks: steps, xLabel: "Observed releases T", yLabel: "AUC", ref: 0.5, xFmt: (v) => `T = ${v}` });
+  const qs = [...cfg.q_values].sort((a, b) => a - b);
+  const pair = ["mixture_llr", "endpoint_neg_loss"].map((m, i) => ({ name: METHOD_NAMES[m], color: SERIES[i], points: qs.map((q) => {
+    const rows = at(traj.filter((r) => r.q === q), tmax);
+    return { x: q, y: aucOf(rows, m), n: rows.length };
+  }).filter((p) => p.y != null) }));
+  lineChart($("#chartB"), { title: `Trajectory versus final checkpoint at T = ${tmax}`, subtitle: "Larger q gives stronger empirical detection; the endpoint baseline sees only the last model.",
+    series: pair, xLog: true, xTicks: qs, xLabel: "Per-round participation probability q", yLabel: "AUC", ref: 0.5, xFmt: (v) => `q = ${v}` });
+}
+
+// ---------- completed run view ----------
+async function openResult(dir) {
+  clearInterval(state.poll);
+  state.view = { dir };
+  renderRuns();
+  const main = $("#main");
+  main.dataset.dir = dir; delete main.dataset.job;
+  try { renderResult(await api(`/api/result?dir=${encodeURIComponent(dir)}`), main); }
+  catch (e) { main.replaceChildren(h("p", { class: "error" }, e.message)); }
+}
+async function showFinal(job) {
+  try {
+    const res = await api(`/api/result?dir=${encodeURIComponent(job.output)}`);
+    const box = $("#final");
+    box.replaceChildren(h("h2", { style: "margin-top:22px" }, "Final results"));
+    renderResultCharts(res, box);
+  } catch (e) { console.error(e); }
+}
+function renderResult(res, main) {
+  const c = res.completion;
+  main.replaceChildren(
+    h("div", { class: "runhead" }, h("h3", {}, res.dir.replace(/^runs\//, "")),
+      h("span", { class: "pill" }, h("span", { class: "dot done" }), "Completed"), h("span", { class: "path" }, res.dir)),
+    h("div", { class: "tiles" },
+      statTile(res.kind === "holdout" ? "Trajectories" : "Trajectories", (c.sequences ?? c.trajectories ?? 0).toLocaleString()),
+      statTile("Run time", dur(c.seconds)),
+      res.kind === "holdout" ? statTile("Noise multipliers", res.config.sigmas.join(", ")) : statTile("Noise multiplier σ", res.config.sigma),
+      res.kind === "holdout" ? statTile("Calibration / holdout", `${res.config.calibration_canaries} / ${res.config.test_canaries}`)
+        : statTile("Candidates", `${c.holdout_identities}`)));
+  renderResultCharts(res, main);
+}
+const statTile = (label, value) => h("div", { class: "tile" }, h("div", { class: "label" }, label), h("div", { class: "value" }, value));
+
+function renderResultCharts(res, root) {
+  const a = h("div", { class: "card" }), b = h("div", { class: "card" });
+  root.append(h("div", { class: "grid2" }, a, b));
+  if (res.kind === "holdout") {
+    const sig = [...new Set(res.summary.map((r) => r.sigma))].sort((x, y) => x - y);
+    const methods = ["sequence_llr", "last_llr", "max_llr"];
+    lineChart(a, { title: "Holdout AUC on unseen candidates", subtitle: "Thresholds and scores never see the holdout candidates during calibration.",
+      series: methods.map((m, i) => ({ name: METHOD_NAMES[m], color: SERIES[i],
+        points: sig.map((x) => { const r = res.summary.find((r) => r.sigma === x && r.method === m); return { x, y: r.holdout_auc }; }) })),
+      xLog: true, xTicks: sig, xLabel: "Noise multiplier σ", yLabel: "Holdout AUC", ref: 0.5, xFmt: (v) => `σ = ${v}` });
+    lineChart(b, { title: "Holdout TPR at calibrated 5% FPR", subtitle: "Threshold set on calibration candidates; rates measured on holdout.",
+      series: methods.map((m, i) => ({ name: METHOD_NAMES[m], color: SERIES[i],
+        points: sig.map((x) => { const r = res.summary.find((r) => r.sigma === x && r.method === m); return { x, y: r.holdout_tpr_at_calibrated_5pct }; }) })),
+      xLog: true, xTicks: sig, xLabel: "Noise multiplier σ", yLabel: "TPR", yDomain: [0, 1], xFmt: (v) => `σ = ${v}` });
+  } else {
+    const qs = [...new Set(res.summary.map((r) => r.q))].sort((x, y) => y - x);
+    const steps = [...new Set(res.summary.map((r) => r.steps))].sort((x, y) => x - y);
+    lineChart(a, { title: "q-aware trajectory detector", subtitle: "AUC with 95% cluster-bootstrap interval (identity and paired sequence).",
+      series: qs.map((q, i) => ({ name: `q = ${q}`, color: SERIES[i % 4], points: steps.map((T) => {
+        const r = res.summary.find((r) => r.q === q && r.steps === T && r.method === "mixture_llr");
+        return { x: T, y: r.auc, lo: r.auc_ci_low, hi: r.auc_ci_high };
+      }) })), xLog: true, xTicks: steps, xLabel: "Observed releases T", yLabel: "AUC", ref: 0.5, xFmt: (v) => `T = ${v}` });
+    const tmax = steps[steps.length - 1], asc = [...qs].reverse();
+    const row = (q) => res.comparison.find((r) => r.q === q && r.steps === tmax);
+    lineChart(b, { title: `Trajectory versus final checkpoint at T = ${tmax}`, subtitle: "Larger q gives stronger empirical detection; the gap shows what the trajectory adds over the endpoint.",
+      series: [["trajectory_auc", "Full trajectory (q-aware)"], ["endpoint_auc", "Final checkpoint"]].map(([k, name], i) => ({ name, color: SERIES[i],
+        points: asc.map((q) => ({ x: q, y: row(q)[k], diff: row(q).trajectory_minus_endpoint, dlo: row(q).difference_ci_low, dhi: row(q).difference_ci_high })) })),
+      xLog: true, xTicks: asc, xLabel: "Per-round participation probability q", yLabel: "AUC", ref: 0.5, xFmt: (v) => `q = ${v}` });
+  }
+  if (res.figure) root.append(h("details", { class: "figure" }, h("summary", { class: "note" }, "Figure written by the experiment"),
+    h("img", { src: `/${res.figure}`, alt: "Experiment figure" })));
+}
+
+// ---------- charts ----------
+const tip = $("#tip");
+function showTip(event, head, rows) {
+  tip.replaceChildren(h("div", { class: "head" }, head), ...rows.map(([color, value, name]) =>
+    h("div", { class: "row" }, h("i", { style: `background:${color}` }), h("b", {}, value), h("span", {}, name))));
+  tip.style.display = "block";
+  const x = Math.min(event.clientX + 14, innerWidth - tip.offsetWidth - 8);
+  const y = Math.min(event.clientY + 14, innerHeight - tip.offsetHeight - 8);
+  tip.style.left = `${x}px`; tip.style.top = `${y}px`;
+}
+const hideTip = () => { tip.style.display = "none"; };
+
+function cardShell(el, title, subtitle, legendItems, table) {
+  const showTable = el.dataset.table === "1";
+  const toggle = h("button", { class: "btn ghost", onclick: () => { el.dataset.table = showTable ? "0" : "1"; el._rerender(); } }, showTable ? "Chart" : "Table");
+  el.replaceChildren(h("div", { class: "cardhead" }, h("div", {}, h("h4", {}, title), h("div", { class: "subtitle" }, subtitle)), toggle));
+  if (legendItems.length > 1) el.append(h("div", { class: "legend" }, legendItems.map(([name, color, dot]) =>
+    h("span", {}, h("i", { class: dot ? "dotkey" : "", style: `background:${color}` }), name))));
+  if (showTable) { el.append(h("div", { class: "tablewrap" }, table())); return null; }
+  return el;
+}
+
+function lineChart(el, o) {
+  el._rerender = () => lineChart(el, o);
+  const host = cardShell(el, o.title, o.subtitle, o.series.map((s) => [s.name, s.color]), () => {
+    const xs = [...new Set(o.series.flatMap((s) => s.points.map((p) => p.x)))].sort((a, b) => a - b);
+    return h("table", {}, h("tr", {}, h("th", {}, o.xLabel), o.series.map((s) => h("th", {}, s.name))),
+      xs.map((x) => h("tr", {}, h("td", {}, x), o.series.map((s) => {
+        const p = s.points.find((p) => p.x === x);
+        return h("td", {}, p ? fmt(p.y) + (p.lo != null ? ` [${fmt(p.lo)}, ${fmt(p.hi)}]` : "") : "–");
+      }))));
+  });
+  if (!host) return;
+  const W = Math.max(320, el.clientWidth - 32), H = 250, m = { l: 44, r: 136, t: 10, b: 38 };
+  const svg = s("svg", { width: W, height: H, viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": `${o.title} chart` });
+  const xs = o.xTicks;
+  const tx = o.xLog ? Math.log : (v) => v;
+  const x0 = tx(Math.min(...xs)), x1 = tx(Math.max(...xs));
+  const X = (v) => xs.length === 1 ? (m.l + W - m.r) / 2 : m.l + (tx(v) - x0) / (x1 - x0) * (W - m.l - m.r);
+  const all = o.series.flatMap((s) => s.points.flatMap((p) => [p.y, p.lo, p.hi])).filter((v) => v != null);
+  let [y0, y1] = o.yDomain || [Math.min(0.45, ...all), 1];
+  y0 = Math.floor(y0 * 20) / 20;
+  const Y = (v) => m.t + (1 - (v - y0) / (y1 - y0)) * (H - m.t - m.b);
+  const step = (y1 - y0) > 0.6 ? 0.2 : 0.1;
+  for (let v = Math.ceil(y0 / step - 1e-9) * step; v <= y1 + 1e-9; v += step) {
+    svg.append(s("line", { x1: m.l, x2: W - m.r, y1: Y(v), y2: Y(v), stroke: "var(--grid)" }));
+    svg.append(s("text", { x: m.l - 8, y: Y(v) + 4, "text-anchor": "end" }, v.toFixed(1)));
+  }
+  if (o.ref != null && o.ref >= y0) {
+    svg.append(s("line", { x1: m.l, x2: W - m.r, y1: Y(o.ref), y2: Y(o.ref), stroke: "var(--axis)" }));
+    svg.append(s("text", { x: m.l + 6, y: Y(o.ref) - 5 }, "chance"));
+  }
+  svg.append(s("line", { x1: m.l, x2: W - m.r, y1: H - m.b, y2: H - m.b, stroke: "var(--axis)" }));
+  for (const v of xs) svg.append(s("text", { x: X(v), y: H - m.b + 16, "text-anchor": "middle" }, v));
+  svg.append(s("text", { x: (m.l + W - m.r) / 2, y: H - 4, "text-anchor": "middle" }, o.xLabel));
+  svg.append(s("text", { x: 12, y: (m.t + H - m.b) / 2, transform: `rotate(-90 12 ${(m.t + H - m.b) / 2})`, "text-anchor": "middle" }, o.yLabel));
+  for (const sr of o.series) {
+    const pts = sr.points;
+    if (pts.some((p) => p.lo != null) && pts.length > 1) {
+      const top = pts.map((p) => `${X(p.x)},${Y(p.hi)}`), bottom = pts.map((p) => `${X(p.x)},${Y(p.lo)}`).reverse();
+      svg.append(s("polygon", { points: top.concat(bottom).join(" "), fill: sr.color, "fill-opacity": 0.1 }));
+    }
+    if (pts.length > 1) svg.append(s("polyline", { points: pts.map((p) => `${X(p.x)},${Y(p.y)}`).join(" "), fill: "none",
+      stroke: sr.color, "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round" }));
+    for (const p of pts) svg.append(s("circle", { cx: X(p.x), cy: Y(p.y), r: 4, fill: sr.color, stroke: "var(--surface)", "stroke-width": 2 }));
+  }
+  // Direct end labels, skipped where they would collide (legend and tooltip still carry identity).
+  const ends = o.series.filter((sr) => sr.points.length).map((sr) => ({ sr, p: sr.points[sr.points.length - 1] }))
+    .sort((a, b) => Y(a.p.y) - Y(b.p.y));
+  let lastY = -Infinity;
+  for (const { sr, p } of ends) {
+    const y = Y(p.y);
+    if (y - lastY < 13) continue;
+    lastY = y;
+    svg.append(s("text", { class: "endlabel", x: X(p.x) + 9, y: y + 4 }, `${sr.name.replace(/ \(.*\)/, "")} ${fmt(p.y, 2)}`));
+  }
+  const cross = s("line", { y1: m.t, y2: H - m.b, stroke: "var(--axis)", visibility: "hidden" });
+  svg.append(cross);
+  const hit = s("rect", { x: m.l - 10, y: 0, width: W - m.l - m.r + 20, height: H - m.b, fill: "transparent", tabindex: 0 });
+  const pick = (event, idx) => {
+    const x = xs[idx];
+    cross.setAttribute("x1", X(x)); cross.setAttribute("x2", X(x)); cross.setAttribute("visibility", "visible");
+    const rows = o.series.map((sr) => { const p = sr.points.find((p) => p.x === x); return p ? [sr.color,
+      fmt(p.y) + (p.lo != null ? `  [${fmt(p.lo, 2)}–${fmt(p.hi, 2)}]` : ""), sr.name + (p.n ? ` · n=${p.n}` : "")] : null; }).filter(Boolean);
+    const d = o.series[0].points.find((p) => p.x === x);
+    if (d?.diff != null) rows.push(["var(--axis)", `${d.diff >= 0 ? "+" : ""}${fmt(d.diff)}  [${fmt(d.dlo, 2)}–${fmt(d.dhi, 2)}]`, "difference"]);
+    if (rows.length) showTip(event, o.xFmt ? o.xFmt(x) : x, rows); else hideTip();
+  };
+  hit.addEventListener("pointermove", (e) => {
+    const r = svg.getBoundingClientRect(), px = e.clientX - r.left;
+    let best = 0; xs.forEach((v, i) => { if (Math.abs(X(v) - px) < Math.abs(X(xs[best]) - px)) best = i; });
+    pick(e, best);
+  });
+  let focusIdx = 0;
+  hit.addEventListener("keydown", (e) => {
+    if (!["ArrowLeft", "ArrowRight"].includes(e.key)) return;
+    focusIdx = Math.max(0, Math.min(xs.length - 1, focusIdx + (e.key === "ArrowRight" ? 1 : -1)));
+    const r = svg.getBoundingClientRect();
+    pick({ clientX: r.left + X(xs[focusIdx]), clientY: r.top + 30 }, focusIdx); e.preventDefault();
+  });
+  const leave = () => { cross.setAttribute("visibility", "hidden"); hideTip(); };
+  hit.addEventListener("pointerleave", leave); hit.addEventListener("blur", leave);
+  svg.append(hit);
+  if (!o.series.some((sr) => sr.points.length))
+    svg.append(s("text", { x: (m.l + W - m.r) / 2, y: (m.t + H - m.b) / 2, "text-anchor": "middle" }, "Waiting for both labels to be scored…"));
+  el.append(svg);
+}
+
+function stripChart(el, o) {
+  el._rerender = () => stripChart(el, o);
+  const host = cardShell(el, o.title, o.subtitle, o.groups.map((g) => [g.name, g.color, true]), () =>
+    h("table", {}, h("tr", {}, h("th", {}, "Facet"), o.groups.map((g) => h("th", {}, `${g.name}: median`)), h("th", {}, "n")),
+      o.facets.map((f) => h("tr", {}, h("td", {}, f.label), o.groups.map((g) => {
+        const v = f.rows.filter((r) => r.label === g.label).map((r) => r[o.key]).sort((a, b) => a - b);
+        return h("td", {}, v.length ? fmt(v[Math.floor(v.length / 2)], 2) : "–");
+      }), h("td", {}, f.rows.length)))));
+  if (!host) return;
+  const W = Math.max(320, el.clientWidth - 32), H = 250, m = { t: 10, b: 38 }, fw = W / o.facets.length;
+  const svg = s("svg", { width: W, height: H, viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": `${o.title} chart` });
+  const marks = [];
+  o.facets.forEach((f, fi) => {
+    const left = fi * fw + 40, right = (fi + 1) * fw - 10, vals = f.rows.map((r) => r[o.key]);
+    svg.append(s("text", { x: (left + right) / 2, y: H - 6, "text-anchor": "middle" }, f.label));
+    svg.append(s("line", { x1: left, x2: right, y1: H - m.b, y2: H - m.b, stroke: "var(--axis)" }));
+    if (!vals.length) return;
+    let lo = Math.min(...vals), hi = Math.max(...vals);
+    if (lo === hi) { lo -= 1; hi += 1; }
+    const pad = (hi - lo) * 0.06; lo -= pad; hi += pad;
+    const Y = (v) => m.t + (1 - (v - lo) / (hi - lo)) * (H - m.t - m.b);
+    for (const v of [lo + pad, (lo + hi) / 2, hi - pad]) {
+      svg.append(s("line", { x1: left, x2: right, y1: Y(v), y2: Y(v), stroke: "var(--grid)" }));
+      svg.append(s("text", { x: left - 6, y: Y(v) + 4, "text-anchor": "end" }, compact(v)));
+    }
+    const colW = (right - left) / o.groups.length;
+    o.groups.forEach((g, gi) => {
+      const cx = left + colW * (gi + 0.5);
+      f.rows.filter((r) => r.label === g.label).forEach((r, k) => {
+        const jitter = ((k * 0.6180339887) % 1 - 0.5) * colW * 0.6;
+        const mark = { x: cx + jitter, y: Y(r[o.key]), r, g, f };
+        marks.push(mark);
+        svg.append(s("circle", { cx: mark.x, cy: mark.y, r: 4, fill: g.color, "fill-opacity": 0.75, stroke: "var(--surface)", "stroke-width": 1 }));
+      });
+    });
+  });
+  const hit = s("rect", { x: 0, y: 0, width: W, height: H - m.b, fill: "transparent" });
+  hit.addEventListener("pointermove", (e) => {
+    const b = svg.getBoundingClientRect(), px = e.clientX - b.left, py = e.clientY - b.top;
+    let best = null, dist = 24 * 24;
+    for (const mk of marks) { const d = (mk.x - px) ** 2 + (mk.y - py) ** 2; if (d < dist) { dist = d; best = mk; } }
+    if (!best) return hideTip();
+    showTip(e, `${best.f.label} · candidate #${best.r.candidate}${best.r.split ? ` · ${best.r.split}` : ""}`,
+      [[best.g.color, fmt(best.r[o.key], 2), best.g.name]]);
+  });
+  hit.addEventListener("pointerleave", hideTip);
+  svg.append(hit);
+  el.append(svg);
+}
+const compact = (v) => Math.abs(v) >= 1000 ? `${(v / 1000).toFixed(1)}K` : Math.abs(v) >= 10 ? v.toFixed(0) : v.toFixed(1);
+
+// ---------- boot ----------
+(async () => {
+  await refreshState();
+  renderForm();
+  const running = Object.values(state.jobs).find((j) => j.status === "running");
+  if (running) openJob(running.id);
+  // Seconds per trajectory-release from completed runs on this machine, for launch estimates (loaded in the background).
+  for (const kind of ["holdout", "q_sensitivity"]) {
+    const ref = state.runs.filter((r) => r.kind === kind).sort((a, b) => b.mtime - a.mtime)[0];
+    if (!ref) continue;
+    try {
+      const res = await api(`/api/result?dir=${encodeURIComponent(ref.dir)}`);
+      const c = res.config, done = res.completion;
+      const n = done.sequences ?? done.trajectories;
+      const steps = kind === "holdout" ? c.steps : Math.max(...c.prefix_steps);
+      ref.perStep = done.seconds / (n * steps);
+      onFormChange();
+    } catch {}
+  }
+  let resizeTimer;
+  addEventListener("resize", () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() =>
+    document.querySelectorAll(".card").forEach((c) => c._rerender?.()), 150); });
+})();
+</script>
+</body>
+</html>
